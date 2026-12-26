@@ -1,0 +1,64 @@
+# --- Local work area and build output ---
+.local/
+build/
+*.o
+*.a
+*.dylib
+*.so
+*.exe
+*.dll
+*.pdb
+*.obj
+*.metallib
+*.air
+
+# --- Local editor and tool directories ---
+.agents/skills
+.claude/skills
+.codex/skills
+.claude/settings.local.json
+
+# --- Credentials ---
+.env
+.env.*
+*.pem
+*.key
+
+# --- IDE / editor ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- CMake ---
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+
+# --- Python ---
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# --- CUDA binaries ---
+*.cubin
+*.ptx
+*.fatbin
+
+# --- Test output ---
+test-results/
+coverage/
+
+# --- OS files ---
+.DS_Store
+Thumbs.db
+
+# --- Temporary files ---
+*.tmp
+*.bak
+*.log

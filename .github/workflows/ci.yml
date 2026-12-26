@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host:
+    name: Host / ${{ matrix.os }} / Python ${{ matrix.python-version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.x"]
+        include:
+          # 対応する最も古い Python
+          - os: ubuntu-24.04
+            python-version: "3.9"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      # 承認済みテストの一部は encoding を指定せずに生成物を読む
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Host tests
+        run: python -B .github/scripts/run_host_tests.py
+
+  # Metal compiler は不要。GPU がない場合は、内部の23ケースのうち4件が SKIP になる
+  macos-runtime:
+    name: Runtime / macOS
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Transpile the sample
+        run: python3 -B scripts/transpile.py examples/cuda/vector_add_main.cu
+      - name: Configure
+        run: cmake -S . -B .local/build
+      - name: Build targets without shaders
+        run: cmake --build .local/build --target cuda2metal_runtime cuda_runtime_tests memory_test
+      - name: Runtime tests
+        run: ctest --test-dir .local/build -R '^cuda_runtime_tests$' --output-on-failure --no-tests=error -V
+
+  # shader を含む全体をビルドする。CUDA2METAL_RUN_DEVICE_TESTS を設定しないため、
+  # dispatch の17件は SKIP になる。実機検証は Apple Silicon Mac で行う
+  macos-metal:
+    name: Full build / macOS
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the Metal compiler
+        run: bash .github/scripts/ensure_metal.sh
+      - name: Transpile the sample
+        run: python3 -B scripts/transpile.py examples/cuda/vector_add_main.cu
+      - name: Configure
+        run: cmake -S . -B .local/build
+      - name: Build all targets
+        run: cmake --build .local/build
+      - name: All registered tests
+        run: ctest --test-dir .local/build --output-on-failure --no-tests=error
